@@ -33,5 +33,25 @@ cmake .. && cmake --build . --config Release
 
 will give you a fully functional and tiny show.exe in the build directory.
 
+## macOS
+The macOS version is `show_mac.m`, a single Cocoa program of 169 lines. It was designed to work in mostly the same way as the windows one: run `command | show` or `show < filename` in Terminal to open the text in a window that VoiceOver can read. When you close the window, your focus should land back in the Terminal.
+
+It needs macOS 14 or later.
+
+### Building and installing
+You need the Xcode command line tools (`xcode-select --install`) and CMake.
+
+```
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+cmake --install build --prefix ~/.local
+```
+
+This puts `show` in `~/.local/bin`. Make sure that folder is on your PATH. To install for all users, run `sudo cmake --install build`. Global installations will put the binary in `/usr/local/bin`.
+
+The binary is around 68KB, most of which is padding caused by MacOS aligning each part of an arm64 program to 16 KB pages.
+
+The macOS port was written by [Carter Temm](https://github.com/cartertemm).
+
 ## So much code for such a simple program, why?
 Trust me, I'm well aware that I have written this program at a rediculisly low level, it could probably be spun up in 40 lines of python and not much more c# or something. However, I was already interested in seeing how small of an executable Visual Studio could generate without a c runtime library, and my idea was to create a simple program. Indeed, the initial version of this thing was less than 90 lines of code, contained 3 functions, and could have possibly been made even smaller. But then I decided to add a find dialog which added another 50 odd lines, then decided to throw in a save feature as well so there's another 50ish, then I decided right before publishing the project that I wanted to support more text file encodings if someone pipes a file to the program, that was another chunk of more than 50 lines of code. In the end, I ended up learning a lot more than I set out to during this development process, however have happily reached my side goal utterly as compiling with vs2008 produces an executable that's only 6.5kb! The ssl signing on the official release I provide shoots it up to 12k instead. All things considered, in the end I'm not unhappy. It took literally days to develop this, there were some painful moments where I was clearly reminded how much easier this would have been had I done this at a higher level, but certainly the fun and challenge made it well worth it for me. If non-c-programmers have ideas for this thing and want to contribute, I may indeed rewrite it at a higher level. For now though, I hope you all get as much use out of this little program as I will get from the knowledge I've collected while making it!
