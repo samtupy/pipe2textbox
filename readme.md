@@ -49,7 +49,7 @@ cmake --install build --prefix ~/.local
 
 This puts `show` in `~/.local/bin`. Make sure that folder is on your PATH. To install for all users, run `sudo cmake --install build`. Global installations will put the binary in `/usr/local/bin`.
 
-The binary is around 68KB, most of which is padding caused by MacOS aligning each part of an arm64 program to 16 KB pages.
+The binary is around 68KB, most of which is padding caused by MacOS aligning each part of an arm64 program to 16 KB pages. The official binary for MacOS might be a bit larger than what you build yourself, due to signing and because it supports both Apple Silicon and Intel.
 
 The macOS port was written by [Carter Temm](https://github.com/cartertemm).
 

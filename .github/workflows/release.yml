@@ -1,0 +1,116 @@
+name: release
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+    tags:
+      - "*"
+    paths-ignore:
+      - "**.md"
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows_build:
+    runs-on: windows-latest
+    steps:
+    - uses: actions/checkout@v5
+    - name: build
+      run: |
+        cmake -S . -B build
+        cmake --build build --config Release
+    - name: sign_windows
+      if: github.event.repository.fork == false
+      uses: Azure/artifact-signing-action@v1
+      with:
+        azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+        azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+        azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+        endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+        signing-account-name: ${{ vars.AZURE_SIGNING_NAME }}
+        certificate-profile-name: ${{ vars.AZURE_SIGNING_CERT_NAME }}
+        timestamp-rfc3161: 'http://timestamp.acs.microsoft.com'
+        timestamp-digest: 'SHA256'
+        files-folder: ${{ github.workspace }}\build\Release
+        files-folder-filter: exe
+        description: pipe2textbox
+        description-url: https://github.com/samtupy/pipe2textbox
+    - uses: actions/upload-artifact@v7
+      with:
+        name: windows_package
+        path: 'build/Release/show.exe'
+
+  mac_build:
+    runs-on: macos-26
+    steps:
+    - uses: actions/checkout@v5
+    - name: import_certs
+      if: github.event.repository.fork == false
+      uses: apple-actions/import-codesign-certs@v3
+      with:
+        p12-file-base64: ${{ secrets.MACOS_SIGNING_CERT }}
+        p12-password: ${{ secrets.MACOS_SIGNING_CERT_PASSWORD }}
+    - name: build
+      run: |
+        cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+        cmake --build build
+    - name: sign_package
+      if: github.event.repository.fork == false
+      env:
+        NOTARY_USERNAME: ${{ secrets.MACOS_SIGNING_NOTARY_USERNAME }}
+        NOTARY_PASSWORD: ${{ secrets.MACOS_SIGNING_NOTARY_PASSWORD }}
+        TEAM_ID: ${{ secrets.MACOS_SIGNING_TEAM_ID }}
+      run: |
+        codesign --force --options runtime --timestamp -s "${{ vars.MACOS_SIGNING_APPLICATION_IDENTIFIER }}" build/show
+        cmake --install build --prefix pkgroot/usr/local
+        pkgbuild --root pkgroot --identifier com.samtupy.pipe2textbox --version ${{ github.run_number }} --install-location / --sign "${{ vars.MACOS_SIGNING_INSTALLER_IDENTIFIER }}" --timestamp pipe2textbox.pkg
+        xcrun notarytool submit pipe2textbox.pkg --wait --apple-id "$NOTARY_USERNAME" --password "$NOTARY_PASSWORD" --team-id "$TEAM_ID"
+        xcrun stapler staple pipe2textbox.pkg
+    - name: unsigned_package
+      if: github.event.repository.fork == true
+      run: |
+        cmake --install build --prefix pkgroot/usr/local
+        pkgbuild --root pkgroot --identifier com.samtupy.pipe2textbox --version ${{ github.run_number }} --install-location / pipe2textbox.pkg
+    - uses: actions/upload-artifact@v7
+      with:
+        name: mac_package
+        path: 'pipe2textbox.pkg'
+
+  publish_latest:
+    runs-on: ubuntu-latest
+    needs: ["windows_build", "mac_build"]
+    if: github.ref == 'refs/heads/master' && github.event.repository.fork == false
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/download-artifact@v8
+      with:
+        pattern: '*_package'
+    - name: publish
+      uses: "marvinpinto/action-automatic-releases@latest"
+      with:
+        repo_token: "${{ secrets.GITHUB_TOKEN }}"
+        prerelease: true
+        title: Latest/Bleeding Edge Development Version
+        automatic_release_tag: latest
+        files: '*_package/*'
+
+  publish_release:
+    runs-on: ubuntu-latest
+    needs: ["windows_build", "mac_build"]
+    if: github.ref_type == 'tag' && github.event.repository.fork == false
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/checkout@v5
+    - uses: actions/download-artifact@v8
+      with:
+        pattern: '*_package'
+    - uses: ghalactic/github-release-from-tag@v6
+      with:
+        checksumGenerateAssets: "false"
+        prerelease: "false"
+        makeLatest: always
+        assets: |
+          - path: '*_package/*'
