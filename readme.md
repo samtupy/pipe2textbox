@@ -1,5 +1,6 @@
 # pipe2textbox
-[download binary](https://github.com/samtupy/pipe2textbox/releases/latest/download/show.exe)
+* [Download for Windows (show.exe)](https://github.com/samtupy/pipe2textbox/releases/latest/download/show.exe)
+* [Download for MacOS (pipe2textbox.pkg)](https://github.com/samtupy/pipe2textbox/releases/latest/download/pipe2textbox.pkg)
 
 Now it's command|show, no more command|clip / run > notepad / paste!
 
@@ -36,7 +37,7 @@ will give you a fully functional and tiny show.exe in the build directory.
 ## macOS
 The macOS version is `show_mac.m`, a single Cocoa program of 169 lines. It was designed to work in mostly the same way as the windows one: run `command | show` or `show < filename` in Terminal to open the text in a window that VoiceOver can read. When you close the window, your focus should land back in the Terminal.
 
-It needs macOS 14 or later.
+It needs macOS 14 or later. To install the official binary, download the package linked at the top of this readme and open it, which puts `show` in `/usr/local/bin`.
 
 ### Building and installing
 You need the Xcode command line tools (`xcode-select --install`) and CMake.
